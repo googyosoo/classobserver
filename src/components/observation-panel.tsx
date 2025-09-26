@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Student } from '@/lib/student-data';
@@ -7,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { CalendarIcon, NotebookPen, User, BookOpen } from 'lucide-react';
+import { CalendarIcon, NotebookPen, User, BookOpen, LoaderCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -18,11 +19,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from './ui/skeleton';
 
 type ObservationPanelProps = {
   student: Student | null;
   observations: Observation[];
-  addObservation: (studentId: string, observation: Omit<Observation, 'id'>) => void;
+  addObservation: (studentId: string, observation: { notes: string; date: Date }) => Promise<void>;
+  loading: boolean;
 };
 
 const observationSchema = z.object({
@@ -32,7 +35,7 @@ const observationSchema = z.object({
   notes: z.string().min(1, "관찰 내용을 입력해주세요.").max(2000, "내용은 2000자를 넘을 수 없습니다."),
 });
 
-export default function ObservationPanel({ student, observations, addObservation }: ObservationPanelProps) {
+export default function ObservationPanel({ student, observations, addObservation, loading }: ObservationPanelProps) {
   const { toast } = useToast();
   const form = useForm<z.infer<typeof observationSchema>>({
     resolver: zodResolver(observationSchema),
@@ -41,13 +44,15 @@ export default function ObservationPanel({ student, observations, addObservation
       date: new Date(),
     },
   });
+  
+  const {formState: { isSubmitting }} = form;
 
-  function onSubmit(values: z.infer<typeof observationSchema>) {
+  async function onSubmit(values: z.infer<typeof observationSchema>) {
     if (!student) return;
-    addObservation(student.id, values);
+    await addObservation(student.id, values);
     toast({
         title: "✅ 저장 완료",
-        description: `${student.name} 학생의 관찰 내용이 저장되었습니다.`,
+        description: `${student.name} 학생의 관찰 내용이 Firestore에 저장되었습니다.`,
     });
     form.reset({ notes: '', date: new Date() });
   }
@@ -138,7 +143,10 @@ export default function ObservationPanel({ student, observations, addObservation
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" size="lg">저장하기</Button>
+              <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+                {isSubmitting && <LoaderCircle className="animate-spin mr-2" />}
+                {isSubmitting ? '저장 중...' : '저장하기'}
+              </Button>
             </form>
           </Form>
         </CardContent>
@@ -155,7 +163,17 @@ export default function ObservationPanel({ student, observations, addObservation
         <CardContent className="flex-1 p-0 overflow-hidden">
             <ScrollArea className="h-full">
                 <div className="p-6 pt-0">
-                    {observations.length > 0 ? (
+                    {loading ? (
+                       <div className="space-y-4">
+                        {[...Array(3)].map((_, i) => (
+                           <div key={i} className="p-4 rounded-lg border bg-background">
+                              <Skeleton className="h-4 w-1/3 mb-3" />
+                              <Skeleton className="h-4 w-full" />
+                              <Skeleton className="h-4 w-full mt-2" />
+                           </div>
+                        ))}
+                       </div>
+                    ) : observations.length > 0 ? (
                         <div className="space-y-4">
                             {observations.map((obs) => (
                                 <div key={obs.id} className="p-4 rounded-lg border bg-background hover:border-primary/50 transition-colors">
