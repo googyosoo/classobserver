@@ -21,8 +21,11 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  const fetchObservations = useCallback(async (studentId: string) => {
-    if (!studentId) return;
+  const fetchObservations = useCallback(async (studentId: string | null) => {
+    if (!studentId) {
+      setObservations([]);
+      return;
+    }
     setLoading(true);
     try {
       const q = query(
@@ -54,11 +57,7 @@ export default function Home() {
   }, [toast]);
 
   useEffect(() => {
-    if (selectedStudentId) {
-      fetchObservations(selectedStudentId);
-    } else {
-      setObservations([]);
-    }
+    fetchObservations(selectedStudentId);
   }, [selectedStudentId, fetchObservations]);
 
   const handleSelectStudent = (studentId: string) => {
@@ -73,7 +72,6 @@ export default function Home() {
         date: Timestamp.fromDate(observation.date),
         createdAt: serverTimestamp(),
       });
-      // Refetch observations to show the new one
       fetchObservations(studentId);
     } catch (error) {
       console.error("Error adding observation: ", error);
