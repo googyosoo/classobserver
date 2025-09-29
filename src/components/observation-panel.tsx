@@ -8,12 +8,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { CalendarIcon, NotebookPen, User, BookOpen, LoaderCircle } from 'lucide-react';
+import { CalendarIcon, NotebookPen, User, BookOpen, LoaderCircle, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -26,6 +26,9 @@ type ObservationPanelProps = {
   observations: Observation[];
   addObservation: (studentId: string, observation: { notes: string; date: Date }) => Promise<void>;
   loading: boolean;
+  onSummarize: () => void;
+  summary: string | null;
+  summaryLoading: boolean;
 };
 
 const observationSchema = z.object({
@@ -35,7 +38,7 @@ const observationSchema = z.object({
   notes: z.string().min(1, "관찰 내용을 입력해주세요.").max(2000, "내용은 2000자를 넘을 수 없습니다."),
 });
 
-export default function ObservationPanel({ student, observations, addObservation, loading }: ObservationPanelProps) {
+export default function ObservationPanel({ student, observations, addObservation, loading, onSummarize, summary, summaryLoading }: ObservationPanelProps) {
   const { toast } = useToast();
   const form = useForm<z.infer<typeof observationSchema>>({
     resolver: zodResolver(observationSchema),
@@ -70,93 +73,119 @@ export default function ObservationPanel({ student, observations, addObservation
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 h-full">
-      <Card className="flex flex-col border-primary/20 shadow-lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-primary">
-            <NotebookPen className="w-6 h-6" />
-            관찰 내용 추가
-          </CardTitle>
-          <CardDescription>
-            <span className="font-bold">{student.name}</span> ({student.id}) 학생의 관찰 내용을 기록하세요.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex-1">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="date"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>관찰 일자</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={"outline"}
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {field.value ? (
-                              format(field.value, "PPP", { locale: ko })
-                            ) : (
-                              <span>날짜 선택</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("2020-01-01")
-                          }
-                          initialFocus
-                          locale={ko}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 h-full items-start">
+      <div className="space-y-6">
+        <Card className="flex flex-col border-primary/20 shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-primary">
+              <NotebookPen className="w-6 h-6" />
+              관찰 내용 추가
+            </CardTitle>
+            <CardDescription>
+              <span className="font-bold">{student.name}</span> ({student.id}) 학생의 관찰 내용을 기록하세요.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <FormField
+                  control={form.control}
+                  name="date"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>관찰 일자</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP", { locale: ko })
+                              ) : (
+                                <span>날짜 선택</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date > new Date() || date < new Date("2020-01-01")
+                            }
+                            initialFocus
+                            locale={ko}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="notes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>관찰 내용</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="특이사항이나 상담 내용을 기록하세요..."
+                          className="resize-none h-40"
+                          {...field}
                         />
-                      </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>관찰 내용</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="특이사항이나 상담 내용을 기록하세요..."
-                        className="resize-none h-40 lg:h-56"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-                {isSubmitting && <LoaderCircle className="animate-spin mr-2" />}
-                {isSubmitting ? '저장 중...' : '저장하기'}
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+                  {isSubmitting && <LoaderCircle className="animate-spin mr-2" />}
+                  {isSubmitting ? '저장 중...' : '저장하기'}
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+        
+        {(summary || summaryLoading) && (
+          <Card className="shadow-lg animate-in fade-in-50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-accent">
+                <Sparkles className="w-6 h-6" />
+                AI 종합 분석
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {summaryLoading ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+              ) : (
+                <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{summary}</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
       
       <Card className="flex flex-col h-full max-h-[calc(100vh-4rem)] shadow-lg">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-accent" />
-            관찰 기록
+          <CardTitle className="flex items-center justify-between">
+             <div className="flex items-center gap-2">
+                <BookOpen className="w-6 h-6 text-accent" />
+                관찰 기록
+             </div>
           </CardTitle>
           <CardDescription><span className="font-bold">{student.name}</span> 학생의 전체 기록입니다.</CardDescription>
         </CardHeader>
@@ -192,6 +221,12 @@ export default function ObservationPanel({ student, observations, addObservation
                 </div>
             </ScrollArea>
         </CardContent>
+        <CardFooter className="border-t pt-6">
+            <Button onClick={onSummarize} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={summaryLoading || observations.length === 0}>
+                {summaryLoading ? <LoaderCircle className="animate-spin mr-2" /> : <Sparkles className="mr-2" />}
+                {summaryLoading ? 'AI 분석 중...' : 'AI 종합 분석 실행'}
+            </Button>
+        </CardFooter>
       </Card>
     </div>
   );

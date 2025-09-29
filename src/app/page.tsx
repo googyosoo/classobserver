@@ -8,6 +8,7 @@ import ObservationPanel from '@/components/observation-panel';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, query, where, getDocs, Timestamp, orderBy, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { summarizeObservations } from '@/ai/flows/summarize-flow';
 
 export type Observation = {
   id: string;
@@ -19,14 +20,19 @@ export default function Home() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [observations, setObservations] = useState<Observation[]>([]);
   const [loading, setLoading] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+
   const { toast } = useToast();
 
   const fetchObservations = useCallback(async (studentId: string | null) => {
     if (!studentId) {
       setObservations([]);
+      setSummary(null);
       return;
     }
     setLoading(true);
+    setSummary(null);
     try {
       const q = query(
         collection(db, "observations"),
@@ -83,6 +89,36 @@ export default function Home() {
     }
   };
 
+  const handleSummarize = async () => {
+    if (!selectedStudentId || observations.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "분석 실패",
+        description: "분석할 관찰 기록이 없습니다.",
+      });
+      return;
+    }
+    setSummaryLoading(true);
+    setSummary(null);
+    try {
+      const result = await summarizeObservations({
+        studentName: students.find(s => s.id === selectedStudentId)?.name || '학생',
+        observations: observations.map(o => ({ date: o.date.toISOString().split('T')[0], notes: o.notes })),
+      });
+      setSummary(result.summary);
+    } catch (error) {
+      console.error("Error summarizing observations:", error);
+      toast({
+        variant: "destructive",
+        title: "AI 분석 오류",
+        description: "관찰 기록을 분석하는 중 문제가 발생했습니다.",
+      });
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
+
   const selectedStudent = students.find(s => s.id === selectedStudentId) || null;
 
   return (
@@ -98,9 +134,11 @@ export default function Home() {
           observations={observations}
           addObservation={handleAddObservation}
           loading={loading}
+          onSummarize={handleSummarize}
+          summary={summary}
+          summaryLoading={summaryLoading}
         />
       </main>
     </div>
   );
 }
-
