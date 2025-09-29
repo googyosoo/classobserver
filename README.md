@@ -17,4 +17,4 @@
 - **AI**: Google Genkit (Gemini)
 - **언어**: TypeScript
 
-이 프로젝트는 Firebase Studio 환경에서 개발되었습니다.
+이 프로젝트는 Firebase Studio 환경에서 개발되었습니다.# classobserver
